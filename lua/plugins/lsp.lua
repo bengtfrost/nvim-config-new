@@ -1,4 +1,13 @@
 -- lua/plugins/lsp.lua
+--
+-- Changes:
+--   • Removed `denols` (Deno) — replaced by pure Node/npm JS/TS stack.
+--   • Added `eslint` LSP (vscode-eslint-language-server, bundled with
+--     vscode-langservers-extracted which is already installed).
+--   • Added `jsconfig.json` to ts_ls root markers for pure-JS projects.
+--   • Removed `~/.deno/bin/` from the executable fallback search.
+--   • Added `~/.npm-global/bin/` for custom `npm config set prefix` setups.
+
 return {
   {
     "neovim/nvim-lspconfig",
@@ -21,24 +30,7 @@ return {
           local map = vim.keymap.set
           local opts = { buffer = bufnr, noremap = true, silent = true }
 
-          -- Get client defensively — used only for capability check
-          local client = vim.lsp.get_client_by_id(args.data.client_id)
-          if not client then
-            local clients = vim.lsp.get_clients({ bufnr = bufnr })
-            client = clients[1]
-          end
-
-          -- Formatting notice (only if client is known and supports formatting)
-          if client and client:supports_method("textDocument/formatting") then
-            map(
-              { "n", "v" },
-              "<leader>lf",
-              "<cmd>echo 'Use Conform for formatting (<leader>fd)'<CR>",
-              vim.tbl_extend("force", opts, { desc = "LSP Formatting (Disabled)" })
-            )
-          end
-
-          -- Navigation (always register regardless of client state)
+          -- Navigation
           map("n", "gD", vim.lsp.buf.declaration,
             vim.tbl_extend("force", opts, { desc = "Go to Declaration" }))
           map("n", "gd", vim.lsp.buf.definition,
@@ -74,7 +66,7 @@ return {
       })
 
       -- ============================================================
-      -- 2. Helper function — find executables across common paths
+      -- 2. Helper — find executables across common paths
       -- ============================================================
       local function get_cmd(executable, args, silent)
         local path = vim.fn.exepath(executable)
@@ -82,7 +74,7 @@ return {
           local common_paths = {
             vim.fn.expand("~/.cargo/bin/" .. executable),
             vim.fn.expand("~/.local/bin/" .. executable),
-            vim.fn.expand("~/.deno/bin/" .. executable),
+            vim.fn.expand("~/.npm-global/bin/" .. executable), -- npm --prefix
             "/usr/local/bin/" .. executable,
             "/usr/bin/" .. executable,
           }
@@ -187,21 +179,50 @@ return {
             },
           },
         },
-        denols = {
-          executable = "deno",
-          opts = {
-            filetypes = { "typescript", "typescriptreact", "javascript", "javascriptreact" },
-            root_markers = { "deno.json", "deno.jsonc" },
-          },
-        },
+        -- Node/npm JS/TS stack
         ts_ls = {
           executable = "typescript-language-server",
           args = { "--stdio" },
           opts = {
             filetypes = { "typescript", "typescriptreact", "javascript", "javascriptreact" },
-            root_markers = { "package.json", "tsconfig.json" },
+            root_markers = { "package.json", "tsconfig.json", "jsconfig.json", ".git" },
             single_file_support = false,
             init_options = { hostInfo = "neovim" },
+          },
+        },
+        -- ESLint (bundled with vscode-langservers-extracted)
+        eslint = {
+          executable = "vscode-eslint-language-server",
+          args = { "--stdio" },
+          opts = {
+            filetypes = {
+              "javascript", "javascriptreact",
+              "typescript", "typescriptreact",
+              "vue", "svelte",
+            },
+            root_markers = {
+              "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs", "eslint.config.ts",
+              ".eslintrc", ".eslintrc.js", ".eslintrc.cjs",
+              ".eslintrc.json", ".eslintrc.yaml", ".eslintrc.yml",
+              "package.json",
+            },
+            single_file_support = false,
+            settings = {
+              -- Set useFlatConfig = true if your project uses eslint.config.js
+              -- (ESLint 9+ flat config). Auto-detection is unreliable across
+              -- versions, so it's explicit here. Flip the comment in your project
+              -- by using :LspSettings, or override in a project-local .nvim.lua.
+              useFlatConfig = false,
+              -- Conform (prettierd) owns formatting; ESLint only lints.
+              format = false,
+              validate = "on",
+              packageManager = "npm",
+              workingDirectory = { mode = "auto" },
+              codeAction = {
+                disableRuleComment = { enable = true },
+                showDocumentation = { enable = true },
+              },
+            },
           },
         },
         clangd = {
@@ -264,20 +285,33 @@ return {
       }
 
       -- ============================================================
-      -- 6. Configure + enable servers
+      -- 6. Configure + enable servers; collect missing executables
       -- ============================================================
       local configured_servers = {}
+      local missing = {}
       for name, server in pairs(servers) do
         local cmd = get_cmd(server.executable, server.args, true)
         if cmd then
           server.opts.cmd = cmd
           vim.lsp.config(name, server.opts)
           table.insert(configured_servers, name)
+        else
+          table.insert(missing, server.executable)
         end
       end
 
       for _, name in ipairs(configured_servers) do
         vim.lsp.enable(name)
+      end
+
+      if #missing > 0 then
+        vim.schedule(function()
+          vim.notify(
+            "LSP executables not found: " .. table.concat(missing, ", ")
+              .. "\nRun :checkhealth vim.lsp for details.",
+            vim.log.levels.WARN
+          )
+        end)
       end
     end,
   },

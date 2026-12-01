@@ -5,6 +5,7 @@ Personal Neovim configuration for Neovim 0.12+. Optimized for development with L
 ## Requirements
 
 - Neovim ≥ 0.12
+- **Node.js ≥ 18 + npm** (for the JS/TS toolchain: `typescript-language-server`, `eslint`, `prettierd`, `vscode-langservers-extracted`)
 - A Nerd Font (for icons)
 - Various LSP servers and formatters (see installation below)
 
@@ -16,57 +17,77 @@ git clone git@github.com:bengtfrost/nvim-config-new.git ~/.config/nvim
 
 lazy.nvim bootstraps itself on first launch. Run `:Lazy sync` to install all plugins.
 
+After startup, run **`:checkhealth vim.lsp`** to verify which language servers are actually attached. Servers missing from `PATH` are reported in a startup notification.
+
 ## Required External Tools
 
-Install the following tools for full functionality:
+Install the following tools for full functionality.
 
-### LSP Servers
+### System packages (Void Linux)
 
 ```bash
-# Lua
-sudo xbps-install lua-language-server  # Void Linux
-# or: cargo install lua-language-server
-
-# Python
-uv tool install basedpyright
-uv tool install ruff
-
-# Rust
-rustup component add rust-analyzer
-
-# TypeScript/JavaScript
-deno install -g npm:bash-language-server npm:yaml-language-server npm:vscode-langservers-extracted
-
-# Bash
-sudo xbps-install bash-language-server  # Void Linux
-# or: npm install -g bash-language-server
-
-# Markdown
-wget -O ~/.local/bin/marksman https://github.com/artempyanykh/marksman/releases/download/2026-02-08/marksman-linux-x64
-chmod +x ~/.local/bin/marksman
-
-# TOML/YAML
-cargo install taplo-cli
-npm install -g yaml-language-server
-
-# C/C++
-sudo xbps-install clang-tools-extra  # Includes clangd and clang-format
+sudo xbps-install -S neovim ripgrep
+sudo xbps-install -S clang-tools-extra shfmt lua-language-server
 ```
 
-### Formatters
+### Node.js / npm
+
+Node.js ≥ 18 is required. On Void:
 
 ```bash
-# General
-cargo install stylua dprint tree-sitter-cli
+sudo xbps-install -S nodejs npm
+```
 
-# Python
+Install all JS/TS tooling globally:
+
+```bash
+npm install -g typescript typescript-language-server \
+               bash-language-server yaml-language-server \
+               vscode-langservers-extracted \
+               @fsouza/prettierd prettier
+```
+
+> `vscode-langservers-extracted` provides `vscode-json-language-server`,
+> `vscode-css-language-server`, `vscode-html-language-server`, and
+> `vscode-eslint-language-server`.
+>
+> If you use a custom npm prefix (`npm config set prefix ~/.npm-global`),
+> the config's executable search checks `~/.npm-global/bin/` — no extra setup
+> needed.
+
+**Per-project ESLint:** the `eslint` LSP is enabled globally, but the server
+only does work in projects that have ESLint installed locally:
+
+```bash
+# in your project
+npm install --save-dev eslint
+npx eslint --init
+```
+
+If you use flat config (`eslint.config.js`, ESLint 9+), set
+`useFlatConfig = true` in `lua/plugins/lsp.lua` under the `eslint` block.
+
+### Python
+
+```bash
+uv tool install basedpyright
 uv tool install ruff
+```
 
-# Bash
-sudo xbps-install shfmt
+### Rust
 
-# TOML
-cargo install taplo-cli
+```bash
+rustup component add rust-analyzer
+cargo install stylua dprint tree-sitter-cli taplo-cli
+```
+
+### Markdown
+
+```bash
+cargo install marksman
+# or pinned binary:
+# wget -O ~/.local/bin/marksman https://github.com/artempyanykh/marksman/releases/download/2026-02-08/marksman-linux-x64
+# chmod +x ~/.local/bin/marksman
 ```
 
 ## Structure
@@ -86,8 +107,10 @@ cargo install taplo-cli
 │       ├── base16.lua        # Dynamic base16 colorscheme (Matugen-driven)
 │       ├── comment.lua       # Comment.nvim (gc/gb mappings)
 │       ├── completion.lua    # nvim-cmp + LuaSnip
-│       ├── formatter.lua     # conform.nvim (formatting)
-│       ├── lsp.lua           # LSP configuration (Neovim 0.12+ API)
+│       ├── formatter.lua     # conform.nvim (prettierd for JS/TS, dprint for JSON/YAML)
+│       ├── git.lua           # gitsigns.nvim (hunks, blame, navigation)
+│       ├── lsp.lua           # LSP configuration (ts_ls + eslint for Node)
+│       ├── lualine.lua       # Statusline
 │       ├── telescope.lua     # Telescope + fzf-native
 │       ├── treesitter.lua    # Treesitter syntax highlighting
 │       ├── ui.lua            # nvim-tree file explorer
@@ -104,28 +127,30 @@ cargo install taplo-cli
 
 ### Core — Files, Buffers, Windows
 
-| Key          | Mode   | Action                          |
-| :----------- | :----- | :------------------------------ |
-| `<leader>s`  | Normal | Save file (`:w`)                |
-| `<leader>q`  | Normal | Quit current window (`:q`)      |
-| `<leader>Q`  | Normal | Quit all, force (`:qa!`)        |
-| `<leader>bn` | Normal | Next buffer                     |
-| `<leader>bp` | Normal | Previous buffer                 |
-| `<leader>bd` | Normal | Delete buffer                   |
-| `<leader>n`  | Normal | Toggle NvimTree file explorer   |
+| Key          | Mode   | Action                        |
+| :----------- | :----- | :---------------------------- |
+| `<leader>s`  | Normal | Save file (`:w`)              |
+| `<leader>q`  | Normal | Quit current window (`:q`)    |
+| `<leader>Q`  | Normal | Quit all, force (`:qa!`)      |
+| `<leader>bn` | Normal | Next buffer                   |
+| `<leader>bp` | Normal | Previous buffer               |
+| `<leader>bd` | Normal | Delete buffer                 |
+| `<leader>n`  | Normal | Toggle NvimTree file explorer |
+| `<leader>l`  | Normal | Open Lazy plugin manager      |
+| `<leader>h`  | Normal | Clear search highlights       |
 
 ### Window Navigation
 
-| Key          | Mode   | Action                  |
-| :----------- | :----- | :---------------------- |
-| `<C-h>`      | Normal | Move to left window     |
-| `<C-j>`      | Normal | Move to bottom window   |
-| `<C-k>`      | Normal | Move to top window      |
-| `<C-l>`      | Normal | Move to right window    |
-| `<C-Up>`     | Normal | Increase window height  |
-| `<C-Down>`   | Normal | Decrease window height  |
-| `<C-Left>`   | Normal | Decrease window width   |
-| `<C-Right>`  | Normal | Increase window width   |
+| Key         | Mode   | Action                 |
+| :---------- | :----- | :--------------------- |
+| `<C-h>`     | Normal | Move to left window    |
+| `<C-j>`     | Normal | Move to bottom window  |
+| `<C-k>`     | Normal | Move to top window     |
+| `<C-l>`     | Normal | Move to right window   |
+| `<C-Up>`    | Normal | Increase window height |
+| `<C-Down>`  | Normal | Decrease window height |
+| `<C-Left>`  | Normal | Decrease window width  |
+| `<C-Right>` | Normal | Increase window width  |
 
 ### Editing & Text Manipulation
 
@@ -139,23 +164,17 @@ cargo install taplo-cli
 | `>`     | Visual | Increase indent (stay in visual mode)   |
 | `p`     | Visual | Paste over selection (keep yank buffer) |
 
-### Search
-
-| Key                 | Mode   | Action                       |
-| :------------------ | :----- | :--------------------------- |
-| `<leader><leader>h` | Normal | Clear search highlights      |
-
 ### Telescope (Fuzzy Finder)
 
-| Key          | Mode   | Action                       |
-| :----------- | :----- | :--------------------------- |
-| `<leader>ff` | Normal | Find files                   |
-| `<leader>fg` | Normal | Live grep (search in files)  |
-| `<leader>fb` | Normal | Find open buffers            |
-| `<leader>fh` | Normal | Find help tags               |
-| `<leader>fo` | Normal | Find old/recent files        |
-| `<leader>fr` | Normal | Resume previous search       |
-| `<leader>fD` | Normal | Find diagnostics             |
+| Key          | Mode   | Action                      |
+| :----------- | :----- | :-------------------------- |
+| `<leader>ff` | Normal | Find files                  |
+| `<leader>fg` | Normal | Live grep (search in files) |
+| `<leader>fb` | Normal | Find open buffers           |
+| `<leader>fh` | Normal | Find help tags              |
+| `<leader>fo` | Normal | Find old/recent files       |
+| `<leader>fr` | Normal | Resume previous search      |
+| `<leader>fD` | Normal | Find diagnostics            |
 
 ### LSP — Language Server Protocol
 
@@ -163,44 +182,43 @@ cargo install taplo-cli
 
 #### Navigation
 
-| Key          | Mode   | Action                                  | Notes                                                          |
-| :----------- | :----- | :-------------------------------------- | :------------------------------------------------------------- |
-| `gd`         | Normal | Go to definition                        | Works on usages, not definitions                               |
-| `gD`         | Normal | Go to declaration                       | Useful in C/C++ for forward declarations                       |
-| `gi`         | Normal | Go to implementation                    | Best on traits/interfaces to find impl blocks                  |
-| `gR`         | Normal | Go to references                        | Opens quickfix list with all usages                            |
-| `<leader>D`  | Normal | Go to type definition                   | Best on variables (returns their type), not on the type itself |
+| Key         | Mode   | Action                | Notes                                                          |
+| :---------- | :----- | :-------------------- | :------------------------------------------------------------- |
+| `gd`        | Normal | Go to definition      | Works on usages, not definitions                               |
+| `gD`        | Normal | Go to declaration     | Useful in C/C++ for forward declarations                       |
+| `gi`        | Normal | Go to implementation  | Best on traits/interfaces to find impl blocks                  |
+| `gR`        | Normal | Go to references      | Opens quickfix list with all usages                            |
+| `<leader>D` | Normal | Go to type definition | Best on variables (returns their type), not on the type itself |
 
-> **Tip:** `gd` on a struct usage jumps to the definition. `<leader>D` on a *variable* jumps to the variable's type. If you see **"No location found"**, you're on a symbol that has no separate type definition (e.g., a struct definition itself, or a literal).
+> **Tip:** `gd` on a struct usage jumps to the definition. `<leader>D` on a _variable_ jumps to the variable's type. If you see **"No location found"**, you're on a symbol that has no separate type definition (e.g., a struct definition itself, or a literal).
 
 #### Hover & Signature
 
-| Key         | Mode   | Action                  |
-| :---------- | :----- | :---------------------- |
-| `K`         | Normal | Hover documentation     |
-| `<leader>k` | Normal | Signature help          |
+| Key         | Mode   | Action              |
+| :---------- | :----- | :------------------ |
+| `K`         | Normal | Hover documentation |
+| `<leader>k` | Normal | Signature help      |
 
 #### Refactoring
 
-| Key          | Mode           | Action               |
-| :----------- | :------------- | :------------------- |
-| `<leader>rn` | Normal         | Rename symbol        |
-| `<leader>ca` | Normal, Visual | Code actions         |
+| Key          | Mode           | Action        |
+| :----------- | :------------- | :------------ |
+| `<leader>rn` | Normal         | Rename symbol |
+| `<leader>ca` | Normal, Visual | Code actions  |
 
 #### Workspace
 
-| Key          | Mode   | Action                        |
-| :----------- | :----- | :---------------------------- |
-| `<leader>wa` | Normal | Workspace: Add folder         |
-| `<leader>wr` | Normal | Workspace: Remove folder      |
-| `<leader>wl` | Normal | Workspace: List folders       |
+| Key          | Mode   | Action                   |
+| :----------- | :----- | :----------------------- |
+| `<leader>wa` | Normal | Workspace: Add folder    |
+| `<leader>wr` | Normal | Workspace: Remove folder |
+| `<leader>wl` | Normal | Workspace: List folders  |
 
 #### Formatting
 
-| Key          | Mode           | Action                                                         |
-| :----------- | :------------- | :------------------------------------------------------------- |
+| Key          | Mode           | Action                                                          |
+| :----------- | :------------- | :-------------------------------------------------------------- |
 | `<leader>fd` | Normal, Visual | **Format document/selection** (via conform.nvim) — **use this** |
-| `<leader>lf` | Normal, Visual | Disabled — prints a notice to use `<leader>fd`                 |
 
 ### Diagnostics
 
@@ -214,39 +232,54 @@ cargo install taplo-cli
 | `<leader>xq` | Normal | Toggle Trouble quickfix panel     |
 | `<leader>xl` | Normal | Toggle Trouble location list      |
 
+### Git (Gitsigns)
+
+| Key          | Mode           | Action                   |
+| :----------- | :------------- | :----------------------- |
+| `]h`         | Normal         | Next hunk                |
+| `[h`         | Normal         | Previous hunk            |
+| `<leader>gs` | Normal, Visual | Stage hunk / selection   |
+| `<leader>gr` | Normal, Visual | Reset hunk / selection   |
+| `<leader>gS` | Normal         | Stage buffer             |
+| `<leader>gR` | Normal         | Reset buffer             |
+| `<leader>gp` | Normal         | Preview hunk             |
+| `<leader>gB` | Normal         | Blame line (full)        |
+| `<leader>gD` | Normal         | Diff this                |
+| `<leader>gt` | Normal         | Toggle inline line blame |
+
 ### Comments (Comment.nvim)
 
-| Key          | Mode           | Action                |
-| :----------- | :------------- | :-------------------- |
-| `<leader>gc` | Normal, Visual | Toggle line comment   |
-| `<leader>gb` | Normal, Visual | Toggle block comment  |
+| Key          | Mode           | Action               |
+| :----------- | :------------- | :------------------- |
+| `<leader>gc` | Normal, Visual | Toggle line comment  |
+| `<leader>gb` | Normal, Visual | Toggle block comment |
 
 ### Completion (nvim-cmp)
 
-| Key          | Mode   | Action                                              |
-| :----------- | :----- | :-------------------------------------------------- |
-| `<C-j>`      | Insert | Select next completion item                         |
-| `<C-k>`      | Insert | Select previous completion item                     |
-| `<Tab>`      | Insert | Next item / next snippet placeholder / indent       |
-| `<S-Tab>`    | Insert | Previous item / previous snippet placeholder        |
-| `<C-b>`      | Insert | Scroll documentation up                             |
-| `<C-f>`      | Insert | Scroll documentation down                           |
-| `<C-Space>`  | Insert | Trigger completion manually                         |
-| `<C-e>`      | Insert | Abort/close completion menu                         |
-| `<CR>`       | Insert | Confirm selected item                               |
+| Key         | Mode   | Action                                        |
+| :---------- | :----- | :-------------------------------------------- |
+| `<C-j>`     | Insert | Select next completion item                   |
+| `<C-k>`     | Insert | Select previous completion item               |
+| `<Tab>`     | Insert | Next item / next snippet placeholder / indent |
+| `<S-Tab>`   | Insert | Previous item / previous snippet placeholder  |
+| `<C-b>`     | Insert | Scroll documentation up                       |
+| `<C-f>`     | Insert | Scroll documentation down                     |
+| `<C-Space>` | Insert | Trigger completion manually                   |
+| `<C-e>`     | Insert | Abort/close completion menu                   |
+| `<CR>`      | Insert | Confirm selected item                         |
 
 ### Surround (mini.surround)
 
-| Key   | Mode           | Action                        |
-| :---- | :------------- | :---------------------------- |
-| `sa`  | Normal, Visual | Add surrounding               |
-| `sd`  | Normal, Visual | Delete surrounding            |
-| `sr`  | Normal, Visual | Replace surrounding           |
-| `sf`  | Normal, Visual | Find right surrounding        |
-| `sF`  | Normal, Visual | Find left surrounding         |
-| `sh`  | Normal, Visual | Highlight surrounding         |
-| `srn` | Normal, Visual | Replace next surrounding      |
-| `srl` | Normal, Visual | Replace previous surrounding  |
+| Key   | Mode           | Action                       |
+| :---- | :------------- | :--------------------------- |
+| `sa`  | Normal, Visual | Add surrounding              |
+| `sd`  | Normal, Visual | Delete surrounding           |
+| `sr`  | Normal, Visual | Replace surrounding          |
+| `sf`  | Normal, Visual | Find right surrounding       |
+| `sF`  | Normal, Visual | Find left surrounding        |
+| `sh`  | Normal, Visual | Highlight surrounding        |
+| `srn` | Normal, Visual | Replace next surrounding     |
+| `srl` | Normal, Visual | Replace previous surrounding |
 
 > These are not conflicts — Vim resolves the longest matching sequence first. See KEYMAPS.md for details.
 
@@ -254,34 +287,34 @@ cargo install taplo-cli
 
 Inside the tree buffer (after pressing `<leader>n`):
 
-| Key          | Action                          |
-| :----------- | :------------------------------ |
-| `h`          | Close folder / go to parent     |
-| `l`          | Open folder / open file         |
-| `<CR>`       | Open file / folder              |
-| `v`          | Open in vertical split          |
-| `s`          | Open in horizontal split        |
-| `<Tab>`      | Preview file (no focus)         |
-| `a`          | Add file/folder                 |
-| `d`          | Delete                          |
-| `r`          | Rename                          |
-| `x`          | Cut                             |
-| `c`          | Copy                            |
-| `p`          | Paste                           |
-| `y`          | Copy filename                   |
-| `Y`          | Copy relative path              |
-| `gy`         | Copy absolute path              |
-| `.`          | Run command on node             |
-| `-`          | Change root to parent           |
-| `H`          | Toggle hidden files             |
-| `I`          | Toggle gitignore filter         |
-| `R`          | Reload tree                     |
-| `?`          | Toggle help                     |
-| `q`          | Close NvimTree window           |
+| Key     | Action                      |
+| :------ | :-------------------------- |
+| `h`     | Close folder / go to parent |
+| `l`     | Open folder / open file     |
+| `<CR>`  | Open file / folder          |
+| `v`     | Open in vertical split      |
+| `s`     | Open in horizontal split    |
+| `<Tab>` | Preview file (no focus)     |
+| `a`     | Add file/folder             |
+| `d`     | Delete                      |
+| `r`     | Rename                      |
+| `x`     | Cut                         |
+| `c`     | Copy                        |
+| `p`     | Paste                       |
+| `y`     | Copy filename               |
+| `Y`     | Copy relative path          |
+| `gy`    | Copy absolute path          |
+| `.`     | Run command on node         |
+| `-`     | Change root to parent       |
+| `H`     | Toggle hidden files         |
+| `I`     | Toggle gitignore filter     |
+| `R`     | Reload tree                 |
+| `?`     | Toggle help                 |
+| `q`     | Close NvimTree window       |
 
 ### Which-Key Discovery
 
-Press **`<leader>`** and wait briefly to see available mappings. Which-Key groups them automatically (Telescope, LSP, Trouble, etc.).
+Press **`<leader>`** and wait briefly to see available mappings. Which-Key groups them automatically (`Buffers`, `Find`, `Git / Comments`, `Trouble`, etc.).
 
 ---
 
@@ -307,6 +340,29 @@ vim.api.nvim_create_user_command("LspInfo", "checkhealth vim.lsp", {
 })
 ```
 
+### LSP executable warnings on startup
+
+If any configured server binary is missing, you'll see a startup notification listing it. Install the missing binary and restart — no config change needed.
+
+### JS/TS LSP not attaching
+
+`ts_ls` needs one of `package.json`, `tsconfig.json`, or `jsconfig.json` at the project root. If you're in a folder with none of these, LSP won't attach. Create a minimal `jsconfig.json`:
+
+```json
+{ "compilerOptions": { "checkJs": true } }
+```
+
+### ESLint not running
+
+The `eslint` LSP is enabled globally but only activates in projects that have ESLint installed locally:
+
+```bash
+npm install --save-dev eslint
+npx eslint --init
+```
+
+If your project uses flat config (`eslint.config.js`, ESLint 9+), set `useFlatConfig = true` in `lua/plugins/lsp.lua` under the `eslint` settings block.
+
 ### rust-analyzer log noise
 
 You may see these in `:LspLog`:
@@ -325,7 +381,7 @@ vim.lsp.log.set_level("error")  -- was "warn"
 Check that the formatter is installed:
 
 ```bash
-which stylua ruff_format shfmt clang-format dprint taplo
+which stylua ruff_format shfmt clang-format dprint taplo prettierd prettier
 ```
 
 Then verify `conform.nvim` sees it:
@@ -333,6 +389,22 @@ Then verify `conform.nvim` sees it:
 ```vim
 :ConformInfo
 ```
+
+For JS/TS, `prettierd` is preferred; if it's not installed, `prettier` is used as a fallback.
+
+### Treesitter parsers missing
+
+This config pins `nvim-treesitter` to the `master` branch (the `main` branch removed `ensure_installed`). If parsers don't install automatically, run:
+
+```vim
+:TSInstall
+```
+
+…or `:TSUpdate` to rebuild.
+
+### Icons missing
+
+Icons come from **mini.icons**, which mocks the `nvim-web-devicons` API. Both `nvim-web-devicons` and any plugin that depends on it are covered. If icons render as boxes, your terminal font is missing Nerd Font glyphs — install one (e.g. `JetBrainsMono Nerd Font`).
 
 ## Troubleshooting
 
