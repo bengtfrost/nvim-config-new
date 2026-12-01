@@ -1,4 +1,10 @@
 -- ~/.config/nvim/init.lua
+--
+-- Changes:
+--   • vim.loop → vim.uv
+--   • vim.highlight.on_yank → vim.hl.on_yank
+--   • NvimTree auto-close no longer traps the user on E37; wrapped in pcall
+--     with an informative notification when quit is blocked by unsaved buffers.
 
 -- Set leader key BEFORE loading plugins/keymaps
 vim.g.mapleader = " "
@@ -27,7 +33,7 @@ require("core.keymaps")
 
 -- [[ Install lazy.nvim package manager ]]
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-if not vim.loop.fs_stat(lazypath) then
+if not vim.uv.fs_stat(lazypath) then
   local parent_dir = vim.fn.fnamemodify(lazypath, ":h")
   if vim.fn.isdirectory(parent_dir) == 0 then
     vim.fn.mkdir(parent_dir, "p")
@@ -72,11 +78,14 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   group = highlight_group,
   pattern = "*",
   callback = function()
-    vim.highlight.on_yank({ timeout = 300 })
+    vim.hl.on_yank({ timeout = 300 })
   end,
 })
 
--- Auto-close NvimTree when it's the last window remaining
+-- Auto-close NvimTree when it's the last window remaining.
+-- If `:quit` is blocked by an unsaved buffer (E37) we notify instead of
+-- silently swallowing the error; the tree stays visible and the user can
+-- save or `:q!` manually.
 local nvimtree_group = vim.api.nvim_create_augroup("NvimTreeClose", { clear = true })
 vim.api.nvim_create_autocmd("BufEnter", {
   group = nvimtree_group,
@@ -93,7 +102,13 @@ vim.api.nvim_create_autocmd("BufEnter", {
             if #current_wins == 1 and vim.api.nvim_win_is_valid(current_wins[1]) then
               local current_buf = vim.api.nvim_win_get_buf(current_wins[1])
               if vim.bo[current_buf].filetype == "NvimTree" then
-                vim.cmd.quit()
+                local ok = pcall(vim.cmd.quit)
+                if not ok then
+                  vim.notify(
+                    "NvimTree not auto-closed: unsaved buffers. Save or use :q! to exit.",
+                    vim.log.levels.INFO
+                  )
+                end
               end
             end
           end, 50)
@@ -102,3 +117,5 @@ vim.api.nvim_create_autocmd("BufEnter", {
     end
   end,
 })
+local ok, matugen = pcall(require, 'matugen')
+if ok then matugen.setup() end

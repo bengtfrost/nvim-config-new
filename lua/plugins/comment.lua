@@ -1,29 +1,22 @@
 -- lua/plugins/comment.lua
+--
+-- Changes:
+--   • Lazy-loaded via `keys` using <Plug> mappings.
+--   • Separate normal/visual <Plug> targets (Comment.nvim's `_current` form
+--     is normal-mode; the range form is visual).
+
 return {
   "numToStr/Comment.nvim",
-  config = function()
-    local comment = require("Comment")
-
-    comment.setup({
-      -- Disable default mappings to avoid delays with which-key
-      create_default_mappings = false,
-      -- Optional: Add padding to comments
-      padding = true,
-      -- Optional: Ignore certain filetypes
-      ignore = nil,
-    })
-
-    -- Define custom keymaps
-    local map = vim.keymap.set
-
-    -- Toggle line comment
-    map({ "n", "v" }, "<leader>gc", function()
-      comment.api.toggle.linewise.current()
-    end, { desc = "Toggle comment line" })
-
-    -- Toggle block comment
-    map({ "n", "v" }, "<leader>gb", function()
-      comment.api.toggle.blockwise.current()
-    end, { desc = "Toggle comment block" })
-  end,
+  keys = {
+    { "<leader>gc", "<Plug>(comment_toggle_linewise_current)",  desc = "Toggle line comment",  mode = "n" },
+    { "<leader>gc", "<Plug>(comment_toggle_linewise)",          desc = "Toggle line comment",  mode = "v" },
+    { "<leader>gb", "<Plug>(comment_toggle_blockwise_current)", desc = "Toggle block comment", mode = "n" },
+    { "<leader>gb", "<Plug>(comment_toggle_blockwise)",         desc = "Toggle block comment", mode = "v" },
+  },
+  opts = {
+    -- Our own maps are registered above; disable plugin defaults.
+    create_default_mappings = false,
+    padding = true,
+    ignore = nil,
+  },
 }
