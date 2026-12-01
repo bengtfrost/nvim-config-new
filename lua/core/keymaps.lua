@@ -1,4 +1,8 @@
 -- lua/core/keymaps.lua
+--
+-- Changes:
+--   • <leader><leader>h → <leader>h (clear highlights)
+--   • Added <leader>l for Lazy plugin manager
 
 local map = vim.keymap.set
 local opts = { noremap = true, silent = true }
@@ -51,5 +55,9 @@ map('n', '<leader>dq', vim.diagnostic.setloclist,
 
 -- [[ Other ]]
 -- Clear search highlights
-map('n', '<leader><leader>h', '<cmd>nohlsearch<CR>',
+map('n', '<leader>h', '<cmd>nohlsearch<CR>',
   vim.tbl_extend('force', opts, { desc = 'Clear highlights' }))
+
+-- Plugin manager
+map('n', '<leader>l', '<cmd>Lazy<cr>',
+  vim.tbl_extend('force', opts, { desc = 'Lazy' }))

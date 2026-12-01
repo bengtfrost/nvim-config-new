@@ -1,17 +1,14 @@
 -- lua/plugins/ui.lua
-return {
-  -- Icons
-  {
-    "nvim-tree/nvim-web-devicons",
-    lazy = true,
-  },
+--
+-- Changes:
+--   • Removed the nvim-web-devicons dependency. mini.icons (in utils.lua)
+--     now mocks the nvim-web-devicons API globally, so nvim-tree gets its
+--     icons without pulling in a second icon library.
 
+return {
   -- File Explorer
   {
     "nvim-tree/nvim-tree.lua",
-    dependencies = {
-      "nvim-tree/nvim-web-devicons",
-    },
     keys = {
       { "<leader>n", "<cmd>NvimTreeToggle<CR>", desc = "Toggle file explorer" },
     },
@@ -47,9 +44,7 @@ return {
         },
 
         renderer = {
-          indent_markers = {
-            enable = true,
-          },
+          indent_markers = { enable = true },
           icons = {
             webdev_colors = true,
             git_placement = "before",

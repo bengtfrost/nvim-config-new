@@ -1,10 +1,17 @@
 -- lua/plugins/utils.lua
+--
+-- Changes:
+--   • which-key: dropped the mini.icons dep (which-key has built-in icons).
+--   • which-key: added group definitions for discoverability.
+--   • mini.icons: now eagerly loaded at priority 1000 and mocked as
+--     nvim-web-devicons so plugins get icons without the heavier dep.
+--   • trouble: dropped the nvim-web-devicons dep.
+
 return {
   -- WhichKey
   {
     "folke/which-key.nvim",
     event = "VeryLazy",
-    dependencies = { "echasnovski/mini.icons" },
     config = function()
       local wk = require("which-key")
 
@@ -28,19 +35,35 @@ return {
           spacing = 3,
           align = "left",
         },
-        -- Keep win options minimal to avoid rendering issues
         win = {
           border = "rounded",
           padding = { 1, 2, 1, 2 },
         },
       })
+
+      wk.add({
+        { "<leader>b", group = "Buffers" },
+        { "<leader>d", group = "Diagnostics" },
+        { "<leader>f", group = "Find" },
+        { "<leader>g", group = "Git / Comments" },
+        { "<leader>r", group = "Refactor" },
+        { "<leader>w", group = "Workspace" },
+        { "<leader>x", group = "Trouble" },
+      })
     end,
   },
 
-  -- Mini Icons
+  -- Mini Icons — also mocks nvim-web-devicons globally so plugins that
+  -- expect the legacy API (nvim-tree, lualine, trouble, …) get icons
+  -- without pulling in nvim-web-devicons.
   {
     "echasnovski/mini.icons",
-    lazy = true,
+    lazy = false,
+    priority = 1000,
+    config = function()
+      require("mini.icons").setup()
+      require("mini.icons").mock_nvim_web_devicons()
+    end,
   },
 
   -- Auto-pairs
@@ -55,14 +78,12 @@ return {
   -- Trouble (better diagnostics)
   {
     "folke/trouble.nvim",
-    dependencies = { "nvim-tree/nvim-web-devicons" },
     keys = {
       { "<leader>xx", "<cmd>Trouble diagnostics toggle<cr>", desc = "Diagnostics (Trouble)" },
       { "<leader>xq", "<cmd>Trouble quickfix toggle<cr>",    desc = "Quickfix (Trouble)" },
       { "<leader>xl", "<cmd>Trouble loclist toggle<cr>",     desc = "Location List (Trouble)" },
     },
     opts = {
-      -- Your Trouble config here
       use_diagnostic_signs = true,
     },
   },
@@ -75,13 +96,4 @@ return {
       require("mini.surround").setup()
     end,
   },
-
-  -- Optional: Better escape
-  -- {
-  --   'max397574/better-escape.nvim',
-  --   event = "InsertEnter",
-  --   config = function()
-  --     require('better_escape').setup()
-  --   end,
-  -- },
 }

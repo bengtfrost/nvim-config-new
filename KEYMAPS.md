@@ -51,9 +51,10 @@ This document summarizes the primary keybindings configured in this Neovim setup
 
 ### Miscellaneous
 
-| Key                 | Mode   | Action                  | Defined In         |
-| :------------------ | :----- | :---------------------- | :----------------- |
-| `<leader><leader>h` | Normal | Clear Search Highlights | `core/keymaps.lua` |
+| Key         | Mode   | Action                  | Defined In         |
+| :---------- | :----- | :---------------------- | :----------------- |
+| `<leader>h` | Normal | Clear Search Highlights | `core/keymaps.lua` |
+| `<leader>l` | Normal | Open Lazy plugin manager | `core/keymaps.lua` |
 
 ## II. Plugin Key Mappings
 
@@ -78,7 +79,6 @@ _(These generally only work when an LSP server is attached to the current buffer
 | `<leader>k`  | Normal         | Show Signature Help                    | `plugins/lsp.lua` |
 | `<leader>rn` | Normal         | Rename Symbol                          | `plugins/lsp.lua` |
 | `<leader>ca` | Normal, Visual | Code Actions                           | `plugins/lsp.lua` |
-| `<leader>lf` | Normal, Visual | LSP Formatting (Disabled, use Conform) | `plugins/lsp.lua` |
 | `<leader>wa` | Normal         | Workspace: Add Folder                  | `plugins/lsp.lua` |
 | `<leader>wr` | Normal         | Workspace: Remove Folder               | `plugins/lsp.lua` |
 | `<leader>wl` | Normal         | Workspace: List Folders                | `plugins/lsp.lua` |
@@ -98,6 +98,21 @@ _(These generally only work when an LSP server is attached to the current buffer
 | `<leader>fo` | Normal | Find Old Files     | `plugins/telescope.lua` |
 | `<leader>fr` | Normal | Resume Last Search | `plugins/telescope.lua` |
 | `<leader>fD` | Normal | Find Diagnostics   | `plugins/telescope.lua` |
+
+### Git (Gitsigns)
+
+| Key          | Mode           | Action                        | Defined In       |
+| :----------- | :------------- | :---------------------------- | :--------------- |
+| `]h`         | Normal         | Next Hunk                     | `plugins/git.lua` |
+| `[h`         | Normal         | Previous Hunk                 | `plugins/git.lua` |
+| `<leader>gs` | Normal, Visual | Stage Hunk / Selection        | `plugins/git.lua` |
+| `<leader>gr` | Normal, Visual | Reset Hunk / Selection        | `plugins/git.lua` |
+| `<leader>gS` | Normal         | Stage Buffer                  | `plugins/git.lua` |
+| `<leader>gR` | Normal         | Reset Buffer                  | `plugins/git.lua` |
+| `<leader>gp` | Normal         | Preview Hunk                  | `plugins/git.lua` |
+| `<leader>gB` | Normal         | Blame Line (full)             | `plugins/git.lua` |
+| `<leader>gD` | Normal         | Diff This                     | `plugins/git.lua` |
+| `<leader>gt` | Normal         | Toggle Line Blame             | `plugins/git.lua` |
 
 ### NvimTree (File Explorer)
 
@@ -184,7 +199,7 @@ _(These generally only work when an LSP server is attached to the current buffer
 ## III. Which-Key Discovery
 
 - Press `<leader>` (Space) in Normal Mode and **wait** briefly to see a popup listing available mappings starting with `<leader>`.
-- Groups like `Telescope`, `LSP`, and `+` help organize the display.
+- Groups like `Buffers`, `Find`, `Git / Comments`, `Trouble`, etc. organize the display.
 - Which-Key automatically detects and displays your keymaps with descriptions.
 
 ## Keymap Overlap Notes
@@ -197,10 +212,12 @@ The following overlaps are **intentional and harmless**:
 - `sf`/`sF` (Find surrounding) overlap with `sfn`/`sfl` and `sFn`/`sFl`
 - `sh` (Highlight surrounding) overlaps with `shn`/`shl`
 
-These are designed this way - Vim resolves the longest matching key sequence first.
+These are designed this way — Vim resolves the longest matching key sequence first.
 
 ### Fixed Overlaps
-- `gr` changed to `gR` for LSP references to avoid conflict with `g` prefix commands
+- `gr` changed to `gR` for LSP references to avoid conflict with `g` prefix commands.
+- `<leader>lf` (the old "LSP formatting disabled" notice) removed entirely. Use `<leader>fd` (Conform) for all formatting.
+- `<leader>h` (clear highlights) no longer overlaps with `<leader><leader>h`; the doubled form was removed.
 
 ## Troubleshooting Keymaps
 
