@@ -1,10 +1,9 @@
 -- ~/.config/nvim/init.lua
 --
--- Changes:
---   • vim.loop → vim.uv
---   • vim.highlight.on_yank → vim.hl.on_yank
---   • NvimTree auto-close no longer traps the user on E37; wrapped in pcall
---     with an informative notification when quit is blocked by unsaved buffers.
+-- Design notes:
+--   • vim.loop → vim.uv, vim.highlight.on_yank → vim.hl.on_yank (0.11+/0.12)
+--   • Treesitter highlighting/indent is wired via core.treesitter (main-branch API)
+--   • Colorscheme is handled exclusively by plugins/base16.lua (not here)
 
 -- Set leader key BEFORE loading plugins/keymaps
 vim.g.mapleader = " "
@@ -30,6 +29,9 @@ vim.diagnostic.config({
 
 -- Load core keymaps AFTER diagnostic config so our maps take precedence
 require("core.keymaps")
+
+-- Treesitter highlighting/indent autocmd (main-branch API)
+require("core.treesitter")
 
 -- [[ Install lazy.nvim package manager ]]
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
@@ -117,5 +119,3 @@ vim.api.nvim_create_autocmd("BufEnter", {
     end
   end,
 })
-local ok, matugen = pcall(require, 'matugen')
-if ok then matugen.setup() end
