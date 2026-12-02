@@ -1,12 +1,12 @@
 -- lua/plugins/lsp.lua
 --
 -- Changes:
---   • Removed `denols` (Deno) — replaced by pure Node/npm JS/TS stack.
---   • Added `eslint` LSP (vscode-eslint-language-server, bundled with
---     vscode-langservers-extracted which is already installed).
---   • Added `jsconfig.json` to ts_ls root markers for pure-JS projects.
---   • Removed `~/.deno/bin/` from the executable fallback search.
---   • Added `~/.npm-global/bin/` for custom `npm config set prefix` setups.
+--   • get_cmd() now searches nvm's bin directory (NVM_BIN and
+--     ~/.config/nvm/versions/node/*/bin) before falling back to system paths.
+--   • Removed the obsolete ~/.npm-global/bin entry (you don't use a custom
+--     npm prefix; nvm manages the install location).
+--   • Added a comment explaining why nvm's PATH must be injected manually
+--     when Neovim is launched from a GUI (not from an interactive shell).
 
 return {
   {
@@ -67,23 +67,46 @@ return {
 
       -- ============================================================
       -- 2. Helper — find executables across common paths
+      --
+      -- Neovim launched from a GUI (desktop launcher, macOS app) does not
+      -- source .zshrc, so nvm's bin directory is not in PATH. We search
+      -- nvm locations explicitly to cover that case.
       -- ============================================================
       local function get_cmd(executable, args, silent)
         local path = vim.fn.exepath(executable)
         if path == "" then
-          local common_paths = {
-            vim.fn.expand("~/.cargo/bin/" .. executable),
-            vim.fn.expand("~/.local/bin/" .. executable),
-            vim.fn.expand("~/.npm-global/bin/" .. executable), -- npm --prefix
-            "/usr/local/bin/" .. executable,
-            "/usr/bin/" .. executable,
+          local candidates = {}
+
+          -- 1. Current nvm binary (set when nvm was sourced in the shell)
+          if vim.env.NVM_BIN and vim.env.NVM_BIN ~= "" then
+            table.insert(candidates, vim.env.NVM_BIN .. "/" .. executable)
+          end
+
+          -- 2. All nvm-installed versions — prefer the most recent.
+          --    Glob returns matches sorted; reverse to try newest first.
+          local nvm_globs = {
+            vim.fn.expand("~/.config/nvm/versions/node/*/bin/" .. executable),
+            vim.fn.expand("~/.nvm/versions/node/*/bin/" .. executable),
           }
-          for _, p in ipairs(common_paths) do
+          for _, glob in ipairs(nvm_globs) do
+            local matches = vim.fn.glob(glob, false, true)
+            for i = #matches, 1, -1 do
+              table.insert(candidates, matches[i])
+            end
+          end
+
+          -- 3. Other common locations
+          table.insert(candidates, vim.fn.expand("~/.local/bin/" .. executable))
+          table.insert(candidates, "/usr/local/bin/" .. executable)
+          table.insert(candidates, "/usr/bin/" .. executable)
+
+          for _, p in ipairs(candidates) do
             if vim.fn.executable(p) == 1 then
               path = p
               break
             end
           end
+
           if path == "" then
             if not silent then
               vim.notify("Warning: " .. executable .. " not found in PATH", vim.log.levels.WARN)
@@ -208,12 +231,7 @@ return {
             },
             single_file_support = false,
             settings = {
-              -- Set useFlatConfig = true if your project uses eslint.config.js
-              -- (ESLint 9+ flat config). Auto-detection is unreliable across
-              -- versions, so it's explicit here. Flip the comment in your project
-              -- by using :LspSettings, or override in a project-local .nvim.lua.
               useFlatConfig = false,
-              -- Conform (prettierd) owns formatting; ESLint only lints.
               format = false,
               validate = "on",
               packageManager = "npm",
