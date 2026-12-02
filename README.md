@@ -5,8 +5,8 @@ Personal Neovim configuration for Neovim 0.12+. Optimized for development with L
 ## Requirements
 
 - Neovim ≥ 0.12
-- **Node.js ≥ 18 + npm** (for the JS/TS toolchain: `typescript-language-server`, `eslint`, `prettierd`, `vscode-langservers-extracted`)
-- **tree-sitter-cli ≥ 0.26.1** (from cargo or your distro — **not** the npm package)
+- **Node.js ≥ 18 + npm, installed via [nvm](https://github.com/nvm-sh/nvm)** — the LSP config resolves Node-based server binaries from nvm's version directories
+- **tree-sitter-cli ≥ 0.26.1** (from `cargo` or your distro — **not** the npm package)
 - A C compiler and `tar` + `curl` on `PATH` (for Tree-sitter parser compilation)
 - A Nerd Font (for icons)
 - Various LSP servers and formatters (see installation below)
@@ -32,15 +32,45 @@ sudo xbps-install -S neovim ripgrep
 sudo xbps-install -S clang-tools-extra shfmt lua-language-server
 ```
 
-### Node.js / npm
+### Node.js / npm — via nvm
 
-Node.js ≥ 18 is required. On Void:
+Node.js is managed by **nvm**, not the system package manager. This keeps
+multiple Node versions isolated and lets the LSP config find `typescript-language-server`,
+`vscode-eslint-language-server`, etc. without polluting system paths.
+
+**1. Install nvm:**
 
 ```bash
-sudo xbps-install -S nodejs npm
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
 ```
 
-Install all JS/TS tooling globally:
+**2. Configure shell (keep `.zshenv` fast):**
+
+The installer appends `NVM_DIR` + sourcing lines to `.bashrc`/`.zshrc`.
+For a lightweight split that avoids slowing every `zsh` subprocess, use:
+
+```bash
+# ~/.zshenv
+export NVM_DIR="$XDG_CONFIG_HOME/nvm"
+
+# ~/.zshrc
+[[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
+```
+
+With `XDG_CONFIG_HOME` set, nvm lives at `~/.config/nvm`. Without it, nvm
+defaults to `~/.nvm` — the LSP config handles both locations.
+
+**3. Install Node.js:**
+
+```bash
+nvm install --lts
+# or: nvm install node   # latest current release
+
+node --version   # should print a vN.N.N line
+npm  --version
+```
+
+**4. Install JS/TS tooling globally:**
 
 ```bash
 npm install -g typescript typescript-language-server \
@@ -53,12 +83,22 @@ npm install -g typescript typescript-language-server \
 > `vscode-css-language-server`, `vscode-html-language-server`, and
 > `vscode-eslint-language-server`.
 
-**Using nvm?** If Node is managed by [nvm](https://github.com/nvm-sh/nvm), `npm install -g`
-places binaries under `~/.config/nvm/versions/node/<version>/bin` (or
-`~/.nvm/versions/node/<version>/bin`). The LSP config searches `NVM_BIN` and
-those globs automatically (newest version first), so no extra setup is needed.
-Just make sure the version you intend to use is the most recent one installed,
-or launch Neovim from a shell where `.zshrc` has sourced `nvm.sh`.
+**How LSP binary resolution works**
+
+`lua/plugins/lsp.lua` searches for each Node-based server in this order:
+
+1. **`$NVM_BIN`** — the active version's `bin/` (set when nvm is sourced; the
+   fastest and most accurate match).
+2. **`~/.config/nvm/versions/node/*/bin/`** — all versions under the
+   XDG-aware location, newest first.
+3. **`~/.nvm/versions/node/*/bin/`** — standard nvm fallback.
+4. **`~/.local/bin/`**, **`/usr/local/bin/`**, **`/usr/bin/`** — system paths.
+
+No `PATH` manipulation is needed. The only caveat is a **GUI launch** (desktop
+launcher, not a terminal): no shell rc runs, so `NVM_BIN` is empty and the
+config falls back to picking the newest installed Node version via glob. If
+you use multiple versions and need a specific one, launch Neovim from a shell
+where `.zshrc` has sourced `nvm.sh`.
 
 **Per-project ESLint:** the `eslint` LSP is enabled globally, but the server
 only does work in projects that have ESLint installed locally:
@@ -120,7 +160,7 @@ cargo install marksman
 │       ├── completion.lua    # nvim-cmp + LuaSnip
 │       ├── formatter.lua     # conform.nvim (prettierd for JS/TS, dprint for JSON/YAML)
 │       ├── git.lua           # gitsigns.nvim (hunks, blame, navigation)
-│       ├── lsp.lua           # LSP configuration (ts_ls + eslint for Node)
+│       ├── lsp.lua           # LSP configuration (ts_ls + eslint, nvm-aware binary resolution)
 │       ├── lualine.lua       # Statusline
 │       ├── telescope.lua     # Telescope + fzf-native
 │       ├── treesitter.lua    # nvim-treesitter (main branch) — parser installs
@@ -355,7 +395,14 @@ vim.api.nvim_create_user_command("LspInfo", "checkhealth vim.lsp", {
 
 If any configured server binary is missing, you'll see a startup notification listing it. Install the missing binary and restart — no config change needed.
 
-If you're on nvm and the notification still appears for Node-based LSPs, verify with `:echo $NVM_BIN` — it should point to the active version's `bin/` directory. If it's empty (GUI launch), the config still finds nvm binaries via glob, but only if exactly one Node version is installed.
+If you're on nvm and the notification still appears for Node-based LSPs:
+
+- Verify `:echo $NVM_BIN` — it should point to the active version's `bin/`
+  directory when launched from a terminal.
+- If empty (GUI launch), the config falls back to globbing
+  `~/.config/nvm/versions/node/*/bin/` (newest first). If you have **multiple**
+  Node versions installed and the wrong one is being picked, pin it by adding
+  an explicit candidate inside `get_cmd` in `lua/plugins/lsp.lua`.
 
 ### JS/TS LSP not attaching
 
@@ -396,6 +443,11 @@ Check that the formatter is installed:
 ```bash
 which stylua ruff_format shfmt clang-format dprint taplo prettierd prettier
 ```
+
+> `prettierd` and `prettier` are installed via `npm install -g` and therefore
+> live inside your nvm version directory. If `which prettierd` returns nothing
+> after `nvm use`, run `npm install -g @fsouza/prettierd` while that version
+> is active.
 
 Then verify `conform.nvim` sees it:
 
