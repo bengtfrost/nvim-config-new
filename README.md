@@ -6,6 +6,8 @@ Personal Neovim configuration for Neovim 0.12+. Optimized for development with L
 
 - Neovim ≥ 0.12
 - **Node.js ≥ 18 + npm** (for the JS/TS toolchain: `typescript-language-server`, `eslint`, `prettierd`, `vscode-langservers-extracted`)
+- **tree-sitter-cli ≥ 0.26.1** (from cargo or your distro — **not** the npm package)
+- A C compiler and `tar` + `curl` on `PATH` (for Tree-sitter parser compilation)
 - A Nerd Font (for icons)
 - Various LSP servers and formatters (see installation below)
 
@@ -50,10 +52,13 @@ npm install -g typescript typescript-language-server \
 > `vscode-langservers-extracted` provides `vscode-json-language-server`,
 > `vscode-css-language-server`, `vscode-html-language-server`, and
 > `vscode-eslint-language-server`.
->
-> If you use a custom npm prefix (`npm config set prefix ~/.npm-global`),
-> the config's executable search checks `~/.npm-global/bin/` — no extra setup
-> needed.
+
+**Using nvm?** If Node is managed by [nvm](https://github.com/nvm-sh/nvm), `npm install -g`
+places binaries under `~/.config/nvm/versions/node/<version>/bin` (or
+`~/.nvm/versions/node/<version>/bin`). The LSP config searches `NVM_BIN` and
+those globs automatically (newest version first), so no extra setup is needed.
+Just make sure the version you intend to use is the most recent one installed,
+or launch Neovim from a shell where `.zshrc` has sourced `nvm.sh`.
 
 **Per-project ESLint:** the `eslint` LSP is enabled globally, but the server
 only does work in projects that have ESLint installed locally:
@@ -81,6 +86,11 @@ rustup component add rust-analyzer
 cargo install stylua dprint tree-sitter-cli taplo-cli
 ```
 
+> **Important:** `tree-sitter-cli` must be **≥ 0.26.1** and installed via `cargo`
+> or your distro package manager. The npm package `tree-sitter-cli` is
+> outdated and will silently fail to compile parsers on the `main` branch
+> of `nvim-treesitter`.
+
 ### Markdown
 
 ```bash
@@ -101,7 +111,8 @@ cargo install marksman
 ├── lua/
 │   ├── core/
 │   │   ├── options.lua   # Editor options (tabs, search, clipboard, filetypes)
-│   │   └── keymaps.lua   # Core key mappings (windows, buffers, editing, diagnostics)
+│   │   ├── keymaps.lua   # Core key mappings (windows, buffers, editing, diagnostics)
+│   │   └── treesitter.lua # FileType autocmd: vim.treesitter.start + indentexpr
 │   ├── matugen.lua       # Matugen / Noctalia dynamic theme helper
 │   └── plugins/
 │       ├── base16.lua        # Dynamic base16 colorscheme (Matugen-driven)
@@ -112,7 +123,7 @@ cargo install marksman
 │       ├── lsp.lua           # LSP configuration (ts_ls + eslint for Node)
 │       ├── lualine.lua       # Statusline
 │       ├── telescope.lua     # Telescope + fzf-native
-│       ├── treesitter.lua    # Treesitter syntax highlighting
+│       ├── treesitter.lua    # nvim-treesitter (main branch) — parser installs
 │       ├── ui.lua            # nvim-tree file explorer
 │       └── utils.lua         # which-key, mini.icons, autopairs, trouble, mini.surround
 ```
@@ -344,6 +355,8 @@ vim.api.nvim_create_user_command("LspInfo", "checkhealth vim.lsp", {
 
 If any configured server binary is missing, you'll see a startup notification listing it. Install the missing binary and restart — no config change needed.
 
+If you're on nvm and the notification still appears for Node-based LSPs, verify with `:echo $NVM_BIN` — it should point to the active version's `bin/` directory. If it's empty (GUI launch), the config still finds nvm binaries via glob, but only if exactly one Node version is installed.
+
 ### JS/TS LSP not attaching
 
 `ts_ls` needs one of `package.json`, `tsconfig.json`, or `jsconfig.json` at the project root. If you're in a folder with none of these, LSP won't attach. Create a minimal `jsconfig.json`:
@@ -392,15 +405,23 @@ Then verify `conform.nvim` sees it:
 
 For JS/TS, `prettierd` is preferred; if it's not installed, `prettier` is used as a fallback.
 
-### Treesitter parsers missing
+### Treesitter parsers missing or `range` error
 
-This config pins `nvim-treesitter` to the `master` branch (the `main` branch removed `ensure_installed`). If parsers don't install automatically, run:
+This config uses the **`main` branch** of `nvim-treesitter`, which is required for
+Neovim 0.12+. The old `master` branch is frozen and crashes with
+`attempt to call method 'range'`. If you see that error, lazy.nvim is still
+serving a cached `master` install — delete the plugin directory **and** the
+`"nvim-treesitter"` entry in `lazy-lock.json`, then restart Neovim.
 
-```vim
-:TSInstall
-```
+Parsers install automatically on first launch via
+`require('nvim-treesitter').install()` in `lua/plugins/treesitter.lua`.
+If they fail to compile, check `:checkhealth nvim-treesitter` for missing
+prerequisites:
 
-…or `:TSUpdate` to rebuild.
+- **tree-sitter-cli ≥ 0.26.1** — install with `cargo install tree-sitter-cli`
+  or your distro package manager. **Do not use the npm package** — it is
+  outdated and silently produces no parsers.
+- A C compiler (`cc`/`gcc`/`clang`) and `tar` + `curl` on `PATH`.
 
 ### Icons missing
 
@@ -430,3 +451,4 @@ Icons come from **mini.icons**, which mocks the `nvim-web-devicons` API. Both `n
 ## License
 
 MIT
+
