@@ -1,10 +1,10 @@
 # nvim-config
 
-Personal Neovim configuration for Neovim 0.12+. Optimized for development with LSP, formatting, dynamic wallpaper-based color schemes (Matugen/Noctalia), and modern editor features.
+Personal Neovim configuration for Neovim 0.12+ (tested on 0.13). Optimized for development with LSP, formatting, dynamic wallpaper-based color schemes (Matugen/Noctalia), and modern editor features.
 
 ## Requirements
 
-- Neovim ≥ 0.12
+- Neovim ≥ 0.12 (tested on 0.13)
 - **Node.js ≥ 18 + npm, installed via [nvm](https://github.com/nvm-sh/nvm)** — the LSP config resolves Node-based server binaries from nvm's version directories
 - **tree-sitter-cli ≥ 0.26.1** (from `cargo` or your distro — **not** the npm package)
 - A C compiler and `tar` + `curl` on `PATH` (for Tree-sitter parser compilation)
@@ -149,6 +149,8 @@ cargo install marksman
 ├── KEYMAPS.md            # Complete keymap reference
 ├── lazy-lock.json        # Plugin version lock
 ├── lua/
+│   ├── config/
+│   │   └── compat.lua    # Neovim 0.13 deprecation shims (vim.F.if_nil, vim.hl.on_yank)
 │   ├── core/
 │   │   ├── options.lua   # Editor options (tabs, search, clipboard, filetypes)
 │   │   ├── keymaps.lua   # Core key mappings (windows, buffers, editing, diagnostics)
@@ -423,6 +425,41 @@ npx eslint --init
 
 If your project uses flat config (`eslint.config.js`, ESLint 9+), set `useFlatConfig = true` in `lua/plugins/lsp.lua` under the `eslint` settings block.
 
+### Neovim 0.13 deprecation warnings (`vim.F.if_nil`, `vim.hl.on_yank`)
+
+Neovim 0.13 deprecated several APIs that plugins in this config still call:
+
+- **`vim.F.if_nil` → `vim.nonnil`** — `plenary.nvim` (archived), `telescope.nvim`, `LuaSnip`, and `telescope-fzf-native.nvim` still reference it.
+- **`vim.hl.on_yank` → `vim.hl.hl_op`** — replaced in this config's own `init.lua`.
+
+`lua/config/compat.lua` is required at the very top of `init.lua` (before any plugin loads) and aliases both names so `:checkhealth vim.deprecated` stays clean:
+
+```lua
+if vim.F and vim.F.if_nil and vim.nonnil then
+  vim.F.if_nil = vim.nonnil
+end
+
+if vim.hl and vim.hl.on_yank and vim.hl.hl_op then
+  vim.hl.on_yank = function(opts)
+    opts = opts or {}
+    opts.higroup = opts.higroup or "Visual"
+    return vim.hl.hl_op(opts)
+  end
+end
+```
+
+**Why a shim instead of waiting for upstream?**
+
+`plenary.nvim` was archived mid-2026 and will never receive a fix. Forking or removing it would break `telescope.nvim`. The shim is a one-line, permanent fix that survives all the plugins that depend on the deprecated API.
+
+**When you can remove the shim:** once plenary, telescope, LuaSnip, and telescope-fzf-native all ship commits that stop calling `vim.F.if_nil`. Check periodically with:
+
+```bash
+rg -l 'vim\.F\.if_nil' ~/.local/share/nvim/lazy
+```
+
+When that returns nothing, delete `lua/config/compat.lua` and the `require("config.compat")` line at the top of `init.lua`.
+
 ### rust-analyzer log noise
 
 You may see these in `:LspLog`:
@@ -478,6 +515,10 @@ prerequisites:
 ### Icons missing
 
 Icons come from **mini.icons**, which mocks the `nvim-web-devicons` API. Both `nvim-web-devicons` and any plugin that depends on it are covered. If icons render as boxes, your terminal font is missing Nerd Font glyphs — install one (e.g. `JetBrainsMono Nerd Font`).
+
+### Alacritty `Graphics protocol: not supported`
+
+Expected and not fixable. Alacritty intentionally has no inline-image protocol (no Kitty, no Sixel, no iTerm2). Neovim's `:checkhealth` reports this for every Alacritty user. Ignore it — the config does not use image rendering.
 
 ## Troubleshooting
 
