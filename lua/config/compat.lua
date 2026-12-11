@@ -9,12 +9,7 @@ if vim.F and vim.F.if_nil and vim.nonnil then
   vim.F.if_nil = vim.nonnil
 end
 
--- vim.hl.on_yank was replaced by the more general vim.hl.hl_op in 0.13.
--- We keep on_yank as an alias so older snippets or plugins still work.
-if vim.hl and vim.hl.on_yank and vim.hl.hl_op then
-  vim.hl.on_yank = function(opts)
-    opts = opts or {}
-    opts.higroup = opts.higroup or "Visual"
-    return vim.hl.hl_op(opts)
-  end
-end
+-- vim.hl.on_yank is deprecated in favour of vim.hl.hl_op.
+-- This config calls vim.hl.hl_op() directly in its TextYankPost autocmd
+-- (see init.lua), so no shim is needed here. Plugins that still call
+-- on_yank will emit their own warnings until upstream updates them.
