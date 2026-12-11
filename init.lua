@@ -5,6 +5,9 @@
 --   • Treesitter highlighting/indent is wired via core.treesitter (main-branch API)
 --   • Colorscheme is handled exclusively by plugins/base16.lua (not here)
 
+-- Compatibility shims must run before anything else.
+require("config.compat")
+
 -- Set leader key BEFORE loading plugins/keymaps
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
@@ -13,8 +16,6 @@ vim.g.maplocalleader = " "
 require("core.options")
 
 -- Configure diagnostics BEFORE keymaps
--- (Neovim 0.11+ installs default diagnostic keymaps like <leader>e when this runs;
---  we must set our own keymaps AFTER this so they override the defaults)
 vim.diagnostic.config({
   virtual_text = true,
   signs = true,
@@ -80,7 +81,7 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   group = highlight_group,
   pattern = "*",
   callback = function()
-    vim.hl.on_yank({ timeout = 300 })
+    vim.hl.hl_op({ higroup = "Visual", timeout = 300 })
   end,
 })
 
