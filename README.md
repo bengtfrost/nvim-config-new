@@ -501,6 +501,10 @@ which maps to `"last"`): the LSP formatter only runs when no conform formatter i
 configured for the filetype. This prevents double formatting for TOML (taplo CLI)
 and YAML (dprint, then `yamlls` with `format.enable = true`).
 
+`format_on_save.timeout_ms` is 5000 ms: `dprint` can exceed 2 s on a cold cache
+while it compiles its WASM plugins into `~/.cache/dprint`, which previously logged
+`Formatter 'dprint' timeout` warnings. Once the cache is warm, formatting is fast.
+
 ### Treesitter parsers missing or `range` error
 
 This config uses the **`main` branch** of `nvim-treesitter`, which is required for

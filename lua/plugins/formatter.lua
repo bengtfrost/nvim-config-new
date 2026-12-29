@@ -45,7 +45,8 @@ return {
         -- markdown = { "prettierd", "prettier", stop_after_first = true }, -- enable if wanted
       },
       format_on_save = {
-        timeout_ms = 2000,
+        -- 5s: dprint can exceed 2s on a cold cache while compiling WASM plugins
+        timeout_ms = 5000,
         lsp_format = "fallback",
       },
       formatters = {
