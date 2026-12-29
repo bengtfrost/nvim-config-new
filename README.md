@@ -527,9 +527,24 @@ prerequisites:
 
 Icons come from **mini.icons**, which mocks the `nvim-web-devicons` API. Both `nvim-web-devicons` and any plugin that depends on it are covered. If icons render as boxes, your terminal font is missing Nerd Font glyphs — install one (e.g. `JetBrainsMono Nerd Font`).
 
-### Alacritty `Graphics protocol: not supported`
+### Terminal: foot (Wayland)
 
-Expected and not fixable. Alacritty intentionally has no inline-image protocol (no Kitty, no Sixel, no iTerm2). Neovim's `:checkhealth` reports this for every Alacritty user. Ignore it — the config does not use image rendering.
+This config targets **foot** (`TERM=foot`, tested with foot 1.29 on Wayland):
+
+- **Truecolor** — foot supports 24-bit color, so `termguicolors = true` in
+  `core/options.lua` renders the base16/matugen palette correctly.
+- **Clipboard** — `foot` supports both Wayland clipboard and OSC 52. With
+  `wl-clipboard` installed (`wl-copy`/`wl-paste`), `options.lua` selects
+  `clipboard = "unnamedplus"` and Nvim uses the Wayland clipboard directly.
+  If `wl-copy` is missing, install `wl-clipboard` or configure an OSC 52
+  clipboard provider.
+- **Alt-key mappings** — `<A-j>` / `<A-k>` line-move mappings work out of the
+  box; foot passes Alt modifiers to Neovim.
+- **Graphics** — foot supports Sixel (built into the Void package) but not
+  the Kitty graphics protocol. This config does not use inline image
+  rendering, so any `:checkhealth` graphics notice is informational only.
+  (Kitty-graphics plugins such as `image.nvim` would need a different
+  terminal or foot's Sixel support configured in the plugin.)
 
 ## Troubleshooting
 
