@@ -11,8 +11,8 @@
 return {
   {
     "neovim/nvim-lspconfig",
+    event = { "BufReadPre", "BufNewFile" },
     dependencies = {
-      "hrsh7th/nvim-cmp",
       "hrsh7th/cmp-nvim-lsp",
       "b0o/schemastore.nvim",
     },
@@ -23,7 +23,9 @@ return {
       -- ============================================================
       -- 1. Register LspAttach FIRST — before anything that could fail
       -- ============================================================
+      local lsp_attach_group = vim.api.nvim_create_augroup("LspAttachMaps", { clear = true })
       vim.api.nvim_create_autocmd("LspAttach", {
+        group = lsp_attach_group,
         desc = "LSP actions and keymaps",
         callback = function(args)
           local bufnr = args.buf
@@ -248,9 +250,6 @@ return {
           opts = {
             filetypes = { "c", "cpp", "objc", "objcpp" },
             root_markers = { ".clangd", "compile_commands.json", "compile_flags.txt", ".git" },
-            on_init = function(client, _)
-              client.server_capabilities.offsetEncoding = { "utf-8" }
-            end,
           },
         },
         bashls = {

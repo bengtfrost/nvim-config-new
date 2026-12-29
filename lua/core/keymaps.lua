@@ -50,7 +50,7 @@ map('n', '[d', vim.diagnostic.goto_prev,
   vim.tbl_extend('force', opts, { desc = 'Previous Diagnostic' }))
 map('n', ']d', vim.diagnostic.goto_next,
   vim.tbl_extend('force', opts, { desc = 'Next Diagnostic' }))
-map('n', '<leader>dq', vim.diagnostic.setloclist,
+map('n', '<leader>dq', vim.diagnostic.setqflist,
   vim.tbl_extend('force', opts, { desc = 'Diagnostics Quickfix List' }))
 
 -- [[ Other ]]

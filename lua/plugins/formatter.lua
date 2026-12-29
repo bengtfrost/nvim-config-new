@@ -15,7 +15,7 @@ return {
       {
         "<leader>fd",
         function()
-          require("conform").format({ async = true, lsp_fallback = "always" })
+          require("conform").format({ async = true, lsp_format = "fallback" })
         end,
         mode = { "n", "v" },
         desc = "Format Document/Selection",
@@ -46,7 +46,7 @@ return {
       },
       format_on_save = {
         timeout_ms = 2000,
-        lsp_fallback = "always",
+        lsp_format = "fallback",
       },
       formatters = {
         shfmt = { args = { "-i", "2" } },

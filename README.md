@@ -150,7 +150,7 @@ cargo install marksman
 ├── lazy-lock.json        # Plugin version lock
 ├── lua/
 │   ├── config/
-│   │   └── compat.lua    # Neovim 0.13 deprecation shims (vim.F.if_nil, vim.hl.on_yank)
+│   │   └── compat.lua    # Neovim 0.13 deprecation shim (vim.F.if_nil → vim.nonnil)
 │   ├── core/
 │   │   ├── options.lua   # Editor options (tabs, search, clipboard, filetypes)
 │   │   ├── keymaps.lua   # Core key mappings (windows, buffers, editing, diagnostics)
@@ -160,9 +160,9 @@ cargo install marksman
 │       ├── base16.lua        # Dynamic base16 colorscheme (Matugen-driven)
 │       ├── comment.lua       # Comment.nvim (gc/gb mappings)
 │       ├── completion.lua    # nvim-cmp + LuaSnip
-│       ├── formatter.lua     # conform.nvim (prettierd for JS/TS, dprint for JSON/YAML)
+│       ├── formatter.lua     # conform.nvim (prettierd for JS/TS, dprint for JSON/YAML, lsp_format = "fallback")
 │       ├── git.lua           # gitsigns.nvim (hunks, blame, navigation)
-│       ├── lsp.lua           # LSP configuration (ts_ls + eslint, nvm-aware binary resolution)
+│       ├── lsp.lua           # LSP setup via vim.lsp.config/enable, lazy on BufReadPre/BufNewFile (nvm-aware binary resolution)
 │       ├── lualine.lua       # Statusline
 │       ├── telescope.lua     # Telescope + fzf-native
 │       ├── treesitter.lua    # nvim-treesitter (main branch) — parser installs
@@ -232,6 +232,15 @@ cargo install marksman
 ### LSP — Language Server Protocol
 
 **Available when a language server is attached to the current buffer.**
+
+Server setup uses the Neovim 0.13 idiom: `vim.lsp.config("*", { capabilities = ... })`
+applies nvim-cmp capabilities to every server, each server is registered with
+`vim.lsp.config(name, ...)` and activated with `vim.lsp.enable(name)`.
+`nvim-lspconfig` is lazy-loaded on `BufReadPre`/`BufNewFile`, so completion
+(nvim-cmp/LuaSnip) stays out of the startup path until insertion or a buffer
+read. The `LspAttach` keymap autocmd lives in the `LspAttachMaps` augroup
+(`clear = true`) to avoid duplicate buffer-local maps on reload. Server-specific
+offset encoding (clangd) is negotiated by lspconfig's own `on_init`.
 
 #### Navigation
 
@@ -425,26 +434,18 @@ npx eslint --init
 
 If your project uses flat config (`eslint.config.js`, ESLint 9+), set `useFlatConfig = true` in `lua/plugins/lsp.lua` under the `eslint` settings block.
 
-### Neovim 0.13 deprecation warnings (`vim.F.if_nil`, `vim.hl.on_yank`)
+### Neovim 0.13 deprecation warnings (`vim.F.if_nil`)
 
 Neovim 0.13 deprecated several APIs that plugins in this config still call:
 
 - **`vim.F.if_nil` → `vim.nonnil`** — `plenary.nvim` (archived), `telescope.nvim`, `LuaSnip`, and `telescope-fzf-native.nvim` still reference it.
-- **`vim.hl.on_yank` → `vim.hl.hl_op`** — replaced in this config's own `init.lua`.
+- **`vim.hl.on_yank` → `vim.hl.hl_op`** — this config already calls `vim.hl.hl_op` directly in its `TextYankPost` autocmd (`init.lua`), so no shim is needed for it.
 
-`lua/config/compat.lua` is required at the very top of `init.lua` (before any plugin loads) and aliases both names so `:checkhealth vim.deprecated` stays clean:
+`lua/config/compat.lua` is required at the very top of `init.lua` (before any plugin loads) and aliases the deprecated name so `:checkhealth vim.deprecated` stays clean:
 
 ```lua
 if vim.F and vim.F.if_nil and vim.nonnil then
   vim.F.if_nil = vim.nonnil
-end
-
-if vim.hl and vim.hl.on_yank and vim.hl.hl_op then
-  vim.hl.on_yank = function(opts)
-    opts = opts or {}
-    opts.higroup = opts.higroup or "Visual"
-    return vim.hl.hl_op(opts)
-  end
 end
 ```
 
@@ -492,7 +493,13 @@ Then verify `conform.nvim` sees it:
 :ConformInfo
 ```
 
-For JS/TS, `prettierd` is preferred; if it's not installed, `prettier` is used as a fallback.
+For JS/TS, `prettierd` is preferred; if it's not installed, `prettier` is used as a fallback
+(enabled via `stop_after_first = true`, so only the first available formatter runs).
+
+Conform uses `lsp_format = "fallback"` (not the legacy `lsp_fallback = "always"`,
+which maps to `"last"`): the LSP formatter only runs when no conform formatter is
+configured for the filetype. This prevents double formatting for TOML (taplo CLI)
+and YAML (dprint, then `yamlls` with `format.enable = true`).
 
 ### Treesitter parsers missing or `range` error
 
